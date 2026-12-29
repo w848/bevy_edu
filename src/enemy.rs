@@ -1,8 +1,12 @@
 use bevy::prelude::*;
 use crate::game_state::GameState;
 
-const ARENA_HALF: Vec2 = Vec2::new(640.0, 360.0);
-const ENEMY_HALF: f32 = 20.0;
+use crate::arena::ARENA_HALF;
+
+const ENEMY_HALF: f32 = 20.0;   // enemy cubes are 40 wide
+// 🌀 standing on a corner, the tip is half × √3 ≈ 34.6 below the center:
+//    lift the center so the tip just touches the floor (floor is at z = -25)
+const ENEMY_Z: f32 = ENEMY_HALF * 1.732 - 25.0;
 #[derive(Component)]
 pub struct Enemy{
     speed: Vec2,   
@@ -32,7 +36,9 @@ fn spawn_enemies(mut commands: Commands, speed_res: Res<EnemySpeed>,
             Enemy { speed: speed_res.0 },
             Mesh3d(meshes.add(Cuboid::new(40.0, 40.0, 40.0))),
             MeshMaterial3d(materials.add(color)),            
-            Transform::from_xyz(x, 200.0, 0.0),   
+            // 🌀 tilt once: the corner-to-corner diagonal (1,1,1) now points up (+Z)
+            Transform::from_xyz(x, 200.0, ENEMY_Z)
+                .with_rotation(Quat::from_rotation_arc(Vec3::ONE.normalize(), Vec3::Z)),
 
         ));
     }
@@ -61,8 +67,8 @@ fn move_enemies(time: Res<Time>, mut query: Query<(&mut Transform, &mut Enemy)>)
             enemy.speed.y = -enemy.speed.y;
         }
 
-        // stay on the floor, at z = 0
-        transform.translation = position.clamp(-limit, limit).extend(0.0);
+        // stay on the floor, standing on the tip
+        transform.translation = position.clamp(-limit, limit).extend(ENEMY_Z);
     }
 }
 
@@ -89,10 +95,18 @@ fn reset_enemies(mut commands: Commands, mut speed_res: ResMut<EnemySpeed>,
         commands.entity(enemy).despawn();
     }
 }
+
+fn spin_enemies(time: Res<Time>, mut query: Query<&mut Transform, With<Enemy>>){
+    for mut transform in &mut query{
+        // 🌀 spin like a toupie around the vertical axis (Z points up, off the floor)
+        transform.rotate_z(4.0 * time.delta_secs());
+    }
+}
+
 impl Plugin for EnemyPlugin{
         fn build(&self, app: &mut App){
         app.add_systems(Startup, spawn_enemies);
-        app.add_systems(Update, (move_enemies, respawn_wave, speed_up)
+        app.add_systems(Update, (move_enemies, respawn_wave, speed_up, spin_enemies)
             .run_if(in_state(GameState::Playing)));
         app.add_systems(OnEnter(GameState::Playing), reset_enemies);
         app.insert_resource(EnemySpeed(Vec2::new(150.0, 100.0)));
