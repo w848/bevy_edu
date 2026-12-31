@@ -85,15 +85,17 @@ mut speed_res: ResMut<EnemySpeed>){
         
     }
 }
-fn reset_enemies(mut commands: Commands, mut speed_res: ResMut<EnemySpeed>, 
-    mut timer: ResMut<SpeedUpTimer>, 
-     enemies: Query<Entity, With<Enemy>>){
-    timer.0.reset();
-    speed_res.0 = Vec2::new(150.0,100.0);
+fn reset_enemies(mut commands: Commands, enemies: Query<Entity, With<Enemy>>){
+    // 🧹 every new round: clear the old wave (respawn_wave sends a fresh one)
     for enemy in enemies{
-        
         commands.entity(enemy).despawn();
     }
+}
+
+fn reset_difficulty(mut speed_res: ResMut<EnemySpeed>, mut timer: ResMut<SpeedUpTimer>){
+    // 🐢 only for a brand-new run (from the menu): back to slow
+    timer.0.reset();
+    speed_res.0 = Vec2::new(150.0, 100.0);
 }
 
 fn spin_enemies(time: Res<Time>, mut query: Query<&mut Transform, With<Enemy>>){
@@ -109,6 +111,7 @@ impl Plugin for EnemyPlugin{
         app.add_systems(Update, (move_enemies, respawn_wave, speed_up, spin_enemies)
             .run_if(in_state(GameState::Playing)));
         app.add_systems(OnEnter(GameState::Playing), reset_enemies);
+        app.add_systems(OnEnter(GameState::Menu), reset_difficulty);
         app.insert_resource(EnemySpeed(Vec2::new(150.0, 100.0)));
         app.insert_resource(SpeedUpTimer(Timer::from_seconds(5.0, TimerMode::Repeating)));
     }

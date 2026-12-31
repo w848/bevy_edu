@@ -9,7 +9,7 @@ pub struct CollisionPlugin;
 fn check_collisions(mut score: ResMut<Score>, mut commands: Commands,
                     players: Query<&Transform, With<Player>>, 
                     enemies: Query<(Entity, &Transform), With<Enemy>>,
-                    ){
+                    asset_server: Res<AssetServer>){
 
     let Ok(player) = players.single() else{
         return;
@@ -18,7 +18,10 @@ fn check_collisions(mut score: ResMut<Score>, mut commands: Commands,
         if player.translation.distance(enemy.translation) < 45.0{
             commands.entity(entity).despawn();
             score.value += 1;
-            println!("Score: {}", score.value);
+               commands.spawn((
+                AudioPlayer::new(asset_server.load("eat.ogg")),
+                PlaybackSettings::DESPAWN,
+            ));
         }
     }
    

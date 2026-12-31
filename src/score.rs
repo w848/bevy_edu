@@ -31,7 +31,7 @@ impl Plugin for ScorePlugin{
     fn build(&self, app: &mut App){
         app.add_systems(Startup, spawn_score_text);
         app.add_systems(Update, update_score_text);
-        app.add_systems(OnEnter(GameState::Playing), reset_score);
+        app.add_systems(OnEnter(GameState::Menu), reset_score);
         app.insert_resource(Score { value: 0});
     }
 }
